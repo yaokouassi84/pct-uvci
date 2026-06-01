@@ -1,0 +1,231 @@
+-- =========================
+-- CREATION BASE
+-- =========================
+CREATE DATABASE pct
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+
+USE pct;
+
+-- =========================
+-- DEPARTEMENT
+-- =========================
+CREATE TABLE departement(
+    id_dep INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(100) NOT NULL,
+    description TEXT
+);
+
+-- =========================
+-- UTILISATEUR
+-- =========================
+CREATE TABLE utilisateur (
+
+    idUtil INT AUTO_INCREMENT PRIMARY KEY,
+
+    nom VARCHAR(100) NOT NULL,
+    prenom VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    motdepasse VARCHAR(255) NOT NULL,
+    description TEXT,
+    role ENUM(
+        'ADMIN',
+        'ENSEIGNANT',
+        'RESPONSABLE',
+        'SECRETAIRE'
+    ) NOT NULL
+);
+
+-- =========================
+-- ENSEIGNANT
+-- =========================
+CREATE TABLE enseignant(
+    id_ens INT AUTO_INCREMENT PRIMARY KEY,
+    nom VARCHAR(100) NOT NULL,
+    pnom VARCHAR(100),
+    tel VARCHAR(30),
+    tx_horaire DOUBLE,
+
+    grade ENUM(
+        'DOCTEUR',
+        'MAITRE_CONFERENCE',
+        'PROFESSEUR',
+        'ASSISTANT',
+        'VACATAIRE'
+    ),
+
+    statut ENUM(
+        'PERMANENT',
+        'TEMPORAIRE',
+        'VACATAIRE',
+        'STAGIAIRE'
+    ),
+
+    id_dep INT,
+    id_util INT,
+
+    FOREIGN KEY(id_dep)
+    REFERENCES departement(id_dep),
+
+    FOREIGN KEY(id_util)
+    REFERENCES utilisateur(id_util)
+);
+
+-- =========================
+-- FILIERE
+-- =========================
+CREATE TABLE filiere(
+    id_filiere INT AUTO_INCREMENT PRIMARY KEY,
+    libelle_filiere VARCHAR(150) NOT NULL
+);
+
+-- =========================
+-- SPECIALITE
+-- =========================
+CREATE TABLE specialite(
+    id_spec INT AUTO_INCREMENT PRIMARY KEY,
+    libelle_specialite VARCHAR(150) NOT NULL,
+    id_filiere INT,
+
+    FOREIGN KEY(id_filiere)
+    REFERENCES filiere(id_filiere)
+);
+
+-- =========================
+-- SEMESTRE
+-- =========================
+CREATE TABLE semestre(
+    id_sem INT AUTO_INCREMENT PRIMARY KEY,
+    libelle_semestre VARCHAR(50)
+);
+
+-- =========================
+-- COURS
+-- =========================
+CREATE TABLE cours(
+    id_crs INT AUTO_INCREMENT PRIMARY KEY,
+
+    nbre_heures_base DECIMAL(10,2),
+    nombre_crct INT,
+    volume_horaire DECIMAL(10,2),
+
+    id_spec INT,
+    id_sem INT,
+    id_ens INT,
+
+    FOREIGN KEY(id_spec)
+    REFERENCES specialite(id_spec),
+
+    FOREIGN KEY(id_sem)
+    REFERENCES semestre(id_sem),
+
+    FOREIGN KEY(id_ens)
+    REFERENCES enseignant(id_ens)
+);
+
+-- =========================
+-- SEQUENCE
+-- =========================
+CREATE TABLE sequence(
+    id_seq INT AUTO_INCREMENT PRIMARY KEY,
+    titre_sequence VARCHAR(200),
+    description_sequence TEXT,
+    id_crs INT,
+
+    FOREIGN KEY(id_crs)
+    REFERENCES cours(id_crs)
+);
+
+-- =========================
+-- TYPE RESSOURCE
+-- =========================
+CREATE TABLE type_ressource(
+    id_typ_ress INT AUTO_INCREMENT PRIMARY KEY,
+    libelle VARCHAR(100)
+);
+
+-- =========================
+-- RESSOURCE
+-- =========================
+CREATE TABLE ressource(
+    id_ress INT AUTO_INCREMENT PRIMARY KEY,
+
+    niveau_competence VARCHAR(100),
+
+    date_creation DATE,
+    date_maj DATE,
+
+    id_sequence INT,
+    id_type_ressource INT,
+
+    FOREIGN KEY(id_sequence)
+    REFERENCES sequence(id_seq),
+
+    FOREIGN KEY(id_type_ressource)
+    REFERENCES type_ressource(id_typ_ress)
+);
+
+-- =========================
+-- ANNEE ACADEMIQUE
+-- =========================
+CREATE TABLE annee_academique(
+    id_annee INT AUTO_INCREMENT PRIMARY KEY,
+    libelle VARCHAR(100),
+    date_debut DATE,
+    date_fin DATE,
+    active BOOLEAN
+);
+
+-- =========================
+-- ACTIVITE
+-- =========================
+CREATE TABLE activite(
+    id_act INT AUTO_INCREMENT PRIMARY KEY,
+
+    date_act DATE,
+    v_hor DOUBLE,
+
+    id_ens INT,
+    id_annee INT,
+
+    type_activite ENUM(
+        'COURS_MAGISTRAL',
+        'TD',
+        'TP',
+        'EXAMEN',
+        'REUNION',
+        'RECHERCHE',
+        'STAGE',
+        'AUTRE'
+    ),
+
+    FOREIGN KEY(id_ens)
+    REFERENCES enseignant(id_ens),
+
+    FOREIGN KEY(id_annee)
+    REFERENCES annee_academique(id_annee)
+);
+
+
+CREATE TABLE utilisateur (
+
+    idUtil INT AUTO_INCREMENT PRIMARY KEY,
+
+    nom VARCHAR(100) NOT NULL,
+
+    prenom VARCHAR(100) NOT NULL,
+
+    email VARCHAR(150) NOT NULL UNIQUE,
+
+    motdepasse VARCHAR(255) NOT NULL,
+
+    description TEXT,
+
+    role ENUM(
+        'ADMIN',
+        'ENSEIGNANT',
+        'RESPONSABLE',
+        'SECRETAIRE'
+    ) NOT NULL
+
+);

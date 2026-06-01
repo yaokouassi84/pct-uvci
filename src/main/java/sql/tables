@@ -1,0 +1,260 @@
+-- ============================================================
+-- SCRIPT DE CRÉATION DE LA BASE DE DONNÉES
+-- Projet : fr.pct.uvci
+-- SGBD    : MySQL / MariaDB
+-- Ordre   : tables indépendantes d'abord, puis dépendantes
+-- ============================================================
+
+-- Désactiver temporairement les contraintes FK pendant la création
+SET FOREIGN_KEY_CHECKS = 0;
+
+
+-- ============================================================
+-- 1. TABLES DE RÉFÉRENCE (pas de FK sortantes)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS departement (
+    id_dep   INT          NOT NULL AUTO_INCREMENT,
+    lib_dep  VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_departement PRIMARY KEY (id_dep)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS grade (
+    id_grade  INT         NOT NULL AUTO_INCREMENT,
+    libelle   VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_grade PRIMARY KEY (id_grade)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS statut (
+    id_stat    INT         NOT NULL AUTO_INCREMENT,
+    lib_stat   VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_statut PRIMARY KEY (id_stat)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS semestre (
+    id_sem   INT         NOT NULL AUTO_INCREMENT,
+    lib_sem  VARCHAR(20) NOT NULL,
+    CONSTRAINT pk_semestre PRIMARY KEY (id_sem)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS filiere (
+    id_filiere      INT          NOT NULL AUTO_INCREMENT,
+    lib_filiere     VARCHAR(100) NOT NULL,
+    CONSTRAINT pk_filiere PRIMARY KEY (id_filiere)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS type_activite (
+    id_typ_act    INT         NOT NULL AUTO_INCREMENT,
+    lib_typ_act   VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_type_activite PRIMARY KEY (id_typ_act)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS type_ressource (
+    id_typ_ress  INT         NOT NULL AUTO_INCREMENT,
+    libelle      VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_type_ressource PRIMARY KEY (id_typ_ress)
+);
+
+
+-- ============================================================
+-- 2. TABLES AVEC UNE SEULE DÉPENDANCE
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS specialite (
+    id_spec       INT          NOT NULL AUTO_INCREMENT,
+    lib_spec      VARCHAR(100) NOT NULL,
+    id_filiere    INT          NOT NULL,
+    CONSTRAINT pk_specialite  PRIMARY KEY (id_spec),
+    CONSTRAINT fk_spec_filiere FOREIGN KEY (id_filiere)
+        REFERENCES filiere (id_filiere)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS annee_academique (
+    id_annee    INT         NOT NULL AUTO_INCREMENT,
+    dte_dbut    DATE        NOT NULL,
+    dte_fn      DATE        NOT NULL,
+    etat_annee  ENUM('EN_COURS', 'TERMINE', 'PREVUE') NOT NULL DEFAULT 'PREVUE',
+    CONSTRAINT pk_annee_academique PRIMARY KEY (id_annee),
+    CONSTRAINT chk_annee_dates CHECK (dte_fn > dte_dbut)
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS utilisateur (
+    id_util  INT          NOT NULL AUTO_INCREMENT,
+    login    VARCHAR(50)  NOT NULL,
+    mdp      VARCHAR(255) NOT NULL,  -- stocker un hash, jamais en clair
+    email    VARCHAR(100) NOT NULL,
+    role     ENUM('ADMIN', 'ENSEIGNANT', 'RESPONSABLE') NOT NULL,
+    CONSTRAINT pk_utilisateur  PRIMARY KEY (id_util),
+    CONSTRAINT uq_util_login   UNIQUE (login),
+    CONSTRAINT uq_util_email   UNIQUE (email)
+);
+
+
+-- ============================================================
+-- 3. TABLES AVEC PLUSIEURS DÉPENDANCES
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS enseignant (
+    id_ens      INT            NOT NULL AUTO_INCREMENT,
+    nom         VARCHAR(50)    NOT NULL,
+    pnom        VARCHAR(50)    NOT NULL,
+    tel         VARCHAR(20),
+    tx_horaire  DECIMAL(8, 2),
+    id_grd      INT            NOT NULL,
+    id_stat     INT            NOT NULL,
+    id_dep      INT            NOT NULL,
+    id_util     INT            NOT NULL,
+    CONSTRAINT pk_enseignant     PRIMARY KEY (id_ens),
+    CONSTRAINT uq_ens_utilisateur UNIQUE (id_util),           -- relation 1-1
+    CONSTRAINT fk_ens_grade      FOREIGN KEY (id_grd)
+        REFERENCES grade (id_grade)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_ens_statut     FOREIGN KEY (id_stat)
+        REFERENCES statut (id_stat)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_ens_departement FOREIGN KEY (id_dep)
+        REFERENCES departement (id_dep)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_ens_utilisateur FOREIGN KEY (id_util)
+        REFERENCES utilisateur (id_util)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS cours (
+    id_crs          INT             NOT NULL AUTO_INCREMENT,
+    nbh_bse         DECIMAL(6, 2),
+    nbr_crct        INT,
+    vol_hr          DECIMAL(8, 2),
+    id_spec         INT             NOT NULL,
+    id_sem          INT             NOT NULL,
+    id_ens          INT             NOT NULL,
+    CONSTRAINT pk_cours           PRIMARY KEY (id_crs),
+    CONSTRAINT fk_crs_specialite  FOREIGN KEY (id_spec)
+        REFERENCES specialite (id_spec)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_crs_semestre    FOREIGN KEY (id_sem)
+        REFERENCES semestre (id_sem)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_crs_enseignant  FOREIGN KEY (id_ens)
+        REFERENCES enseignant (id_ens)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS activite (
+    id_act      INT            NOT NULL AUTO_INCREMENT,
+    date_act    DATE           NOT NULL,
+    v_hor       DECIMAL(6, 2),
+    id_ens      INT            NOT NULL,
+    id_typ_act  INT            NOT NULL,
+    id_annee    INT            NOT NULL,
+    CONSTRAINT pk_activite         PRIMARY KEY (id_act),
+    CONSTRAINT fk_act_enseignant   FOREIGN KEY (id_ens)
+        REFERENCES enseignant (id_ens)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_act_type_activite FOREIGN KEY (id_typ_act)
+        REFERENCES type_activite (id_typ_act)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_act_annee        FOREIGN KEY (id_annee)
+        REFERENCES annee_academique (id_annee)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+
+-- ============================================================
+-- 4. TABLES EN FIN DE CHAÎNE
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS sequence (
+    id_seq    INT          NOT NULL AUTO_INCREMENT,
+    ttre_seq  VARCHAR(200) NOT NULL,
+    desc_seq  TEXT,
+    id_crs    INT          NOT NULL,
+    CONSTRAINT pk_sequence   PRIMARY KEY (id_seq),
+    CONSTRAINT fk_seq_cours  FOREIGN KEY (id_crs)
+        REFERENCES cours (id_crs)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- -----------------------------------------------
+
+CREATE TABLE IF NOT EXISTS ressource (
+    id_ress        INT         NOT NULL AUTO_INCREMENT,
+    niv_comp       VARCHAR(20),
+    dte_creat_ress DATE,
+    dte_maj_ress   DATE,
+    id_seq         INT         NOT NULL,
+    id_typ_ress    INT         NOT NULL,
+    CONSTRAINT pk_ressource         PRIMARY KEY (id_ress),
+    CONSTRAINT fk_ress_sequence     FOREIGN KEY (id_seq)
+        REFERENCES sequence (id_seq)
+        ON UPDATE CASCADE ON DELETE CASCADE,
+    CONSTRAINT fk_ress_type_ressource FOREIGN KEY (id_typ_ress)
+        REFERENCES type_ressource (id_typ_ress)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+);
+
+
+-- ============================================================
+-- RÉACTIVER LES CONTRAINTES FK
+-- ============================================================
+SET FOREIGN_KEY_CHECKS = 1;
+
+
+// GET - Lister tous les utilisateurs
+GET /pct/utilisateurControleur
+
+// GET - Récupérer par ID
+GET /pct/utilisateurControleur?action=getById&id=1
+
+// GET - Récupérer par login
+GET /pct/utilisateurControleur?action=getByLogin&login=admin
+
+// GET - Récupérer par rôle
+GET /pct/utilisateurControleur?action=getByRole&role=ADMIN
+
+// GET - Recherche floue
+GET /pct/utilisateurControleur?action=search&q=admin
+
+// GET - Compter les utilisateurs
+GET /pct/utilisateurControleur?action=count
+
+// POST - Ajouter un utilisateur
+POST /pct/utilisateurControleur
+Body: login=johndoe&mdp=12345&email=john@test.com&role=CLIENT
+
+// POST - Authentification
+POST /pct/utilisateurControleur?action=authenticate
+Body: login=johndoe&mdp=12345
+
+// POST - Mettre à jour
+POST /pct/utilisateurControleur?action=update
+Body: id=1&login=newlogin&email=new@email.com
+
+// DELETE - Supprimer par ID
+DELETE /pct/utilisateurControleur?action=delete&id=1
+
+// DELETE - Supprimer par login
+DELETE /pct/utilisateurControleur?action=deleteByLogin&login=johndoe
+
